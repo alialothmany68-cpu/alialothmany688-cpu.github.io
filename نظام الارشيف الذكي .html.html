@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام الأرشفة الذكي - مع نظام الدخول</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        /* تعريف المتغيرات التي سيتم التحكم بها برمجياً */
+        :root { --primary-color: #4f46e5; --secondary-color: #10b981; --dark-color: #1e293b; --bg-body: #f8fafc; }
+        
+        body { background-color: var(--bg-body); font-family: 'Segoe UI', sans-serif; color: #334155; }
+        
+        /* تطبيق الألوان على العناصر */
+        .text-primary { color: var(--primary-color) !important; }
+        .bg-primary { background-color: var(--primary-color) !important; color: white !important; }
+        .btn-primary { background-color: var(--primary-color) !important; border-color: var(--primary-color) !important; }
+        .btn-outline-primary { color: var(--primary-color) !important; border-color: var(--primary-color) !important; }
+        .btn-outline-primary:hover { background-color: var(--primary-color) !important; color: white !important; }
+        .border-primary { border-color: var(--primary-color) !important; }
+        
+        .text-success { color: var(--secondary-color) !important; }
+        .bg-success { background-color: var(--secondary-color) !important; color: white !important; }
+        .btn-success { background-color: var(--secondary-color) !important; border-color: var(--secondary-color) !important; }
+        .border-success { border-color: var(--secondary-color) !important; }
+
+        .main-card { border: none; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); background: #ffffff; }
+        .table-container { background: white; border-radius: 12px; overflow-x: auto; border: 1px solid #e2e8f0; }
+        .table { margin-bottom: 0; vertical-align: middle; white-space: nowrap; font-size: 0.85rem; }
+        .table thead { background: var(--dark-color); color: white; }
+        .gallery-card { border: none; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.08); transition: 0.3s; background: white; height: 100%; border: 1px solid #eee; }
+        .gallery-card:hover { transform: translateY(-5px); }
+        .gallery-img { height: 180px; width: 100%; object-fit: cover; cursor: pointer; background: #f1f5f9; }
+        .section-title { border-right: 5px solid var(--primary-color); padding-right: 15px; margin: 30px 0 15px 0; font-weight: bold; }
+        .btn-action-small { padding: 2px 8px; font-size: 0.8rem; margin: 2px; }
+        
+        /* ترويسة الطباعة (مخفية في الوضع العادي) */
+        .print-header-container { display: none; }
+
+        /* شاشة تسجيل الدخول */
+        #loginContainer { height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, var(--bg-body), #e2e8f0); }
+        .login-card { width: 100%; max-width: 400px; padding: 40px; border-radius: 20px; background: white; box-shadow: 0 15px 35px rgba(0,0,0,0.1); }
+
+        @media print { 
+            .no-print { display: none !important; } 
+            body { background-color: white; }
+            .main-card { box-shadow: none; border: none; }
+            /* إظهار الترويسة عند الطباعة */
+            .print-header-container { 
+                display: flex; align-items: center; justify-content: center; 
+                border-bottom: 3px solid var(--primary-color); 
+                padding-bottom: 15px; margin-bottom: 20px; 
+            }
+            .print-logo { max-height: 80px; margin-left: 20px; }
+            .print-title { color: var(--primary-color); font-size: 2rem; font-weight: bold; margin: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- شاشة تسجيل الدخول -->
+<div id="loginContainer">
+    <div class="login-card text-center border-primary" style="border-top: 5px solid;">
+        <h3 class="fw-bold text-primary mb-4"><i class="bi bi-shield-lock"></i> تسجيل الدخول</h3>
+        <div class="mb-3">
+            <input type="text" id="loginUsername" class="form-control form-control-lg bg-light" placeholder="اسم المستخدم">
+        </div>
+        <div class="mb-4">
+            <input type="password" id="loginPassword" class="form-control form-control-lg bg-light" placeholder="كلمة المرور" onkeypress="if(event.key === 'Enter') login()">
+        </div>
+        <button class="btn btn-primary btn-lg w-100 fw-bold shadow-sm" onclick="login()"><i class="bi bi-box-arrow-in-right"></i> دخول</button>
+        <p class="text-muted small mt-3">البيانات الافتراضية: admin / admin</p>
+    </div>
+</div>
+
+<!-- الحاوية الرئيسية للنظام (مخفية حتى يتم الدخول) -->
+<div id="mainApp" class="container-fluid py-4" style="display: none;">
+    <!-- ترويسة الطباعة (تظهر فقط عند أمر الطباعة) -->
+    <div class="print-header-container" id="sysPrintHeader"></div>
+
+    <!-- الهيدر العادي للنظام -->
+    <div class="d-flex justify-content-between align-items-center mb-4 no-print">
+        <h3 class="fw-bold text-primary m-0" id="sysMainTitle"><i class="bi bi-shield-lock-fill"></i> نظام الأرشفة الذكي</h3>
+        <div>
+            <span class="badge bg-light text-dark border me-3 py-2 px-3 fw-bold"><i class="bi bi-person-circle text-primary"></i> مرحباً: <span id="currentLoggedUser"></span></span>
+            <button class="btn btn-dark rounded-pill px-4" onclick="window.print()"><i class="bi bi-printer"></i> طباعة السجل</button>
+            <button class="btn btn-outline-danger rounded-pill px-3 ms-2 fw-bold" onclick="logout()"><i class="bi bi-box-arrow-left"></i> خروج</button>
+        </div>
+    </div>
+
+    <ul class="nav nav-pills mb-4 no-print shadow-sm bg-white p-2 rounded-pill d-inline-flex">
+        <li class="nav-item"><button class="nav-link active rounded-pill px-4 fw-bold" data-bs-toggle="tab" data-bs-target="#entry">إدخال البيانات</button></li>
+        <li class="nav-item"><button class="nav-link rounded-pill px-4 fw-bold" data-bs-toggle="tab" data-bs-target="#archive">الأرشيف العام</button></li>
+        <li class="nav-item"><button class="nav-link rounded-pill px-4 fw-bold" data-bs-toggle="tab" data-bs-target="#galleryTab">معرض الصور 🖼️</button></li>
+        <li class="nav-item"><button class="nav-link rounded-pill px-4 fw-bold text-danger" data-bs-toggle="tab" data-bs-target="#adminTab"><i class="bi bi-gear-fill"></i> الإدارة والإعدادات</button></li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- 1. واجهة الإدخال -->
+        <div class="tab-pane fade show active" id="entry">
+            <div class="main-card p-4">
+                <form id="docForm" class="row g-4">
+                    <div class="col-md-3"><label class="form-label fw-bold">الرقم المرجعي</label><input type="text" id="sn" class="form-control fw-bold border-primary" placeholder="رقم المذكرة..."></div>
+                    <div class="col-md-3"><label class="form-label fw-bold">النوع</label><select id="type" class="form-select"><option>مذكرة رسمية</option><option>مذكرة خطية</option><option>أمر صرف</option></select></div>
+                    <div class="col-md-3"><label class="form-label fw-bold">التاريخ</label><input type="date" id="docDate" class="form-control" required></div>
+                    <div class="col-md-3"><label class="form-label fw-bold">الحالة</label><select id="status" class="form-select fw-bold border-primary" onchange="togglePayFields()"><option value="تحت الانتظار">⏳ تحت الانتظار</option><option value="تم الصرف">✅ تم الصرف</option></select></div>
+                    
+                    <div class="col-md-4"><label class="form-label fw-bold">الجهة</label><input type="text" id="entity" class="form-control"></div>
+                    <div class="col-md-8"><label class="form-label fw-bold">اسم المستفيد</label><input type="text" id="beneficiary" class="form-control"></div>
+                    <div class="col-12"><label class="form-label fw-bold">نص الأمر</label><input type="text" id="orderText" class="form-control"></div>
+
+                    <div id="payFields" class="row g-3 mx-0 mt-2 p-3 rounded-4 shadow-sm" style="display:none; background: #f0fdf4; border: 1px solid var(--secondary-color);">
+                        <div class="col-md-3"><label class="form-label fw-bold text-success">جهة الأمر</label><input type="text" id="pOrderSource" class="form-control border-success"></div>
+                        <div class="col-md-3"><label class="form-label fw-bold text-success">تاريخ الصرف</label><input type="date" id="pPayDate" class="form-control border-success"></div>
+                        <div class="col-md-2"><label class="form-label fw-bold text-success">رقم السند</label><input type="text" id="pReceipt" class="form-control border-success"></div>
+                        <div class="col-md-2"><label class="form-label fw-bold text-success">اسم المستلم</label><input type="text" id="pReceiver" class="form-control border-success"></div>
+                        <div class="col-md-2"><label class="form-label fw-bold text-success">صورة السند</label><input type="file" id="pReceiptImg" class="form-control border-success" accept="image/*"></div>
+                    </div>
+
+                    <div class="col-12 text-center mt-4">
+                        <button type="button" class="btn btn-outline-secondary px-4 me-2" onclick="document.getElementById('fileInp').click()">🖼️ إرفاق المذكرة</button>
+                        <input type="file" id="fileInp" hidden onchange="previewFile(event)">
+                        <button type="button" id="saveBtn" disabled class="btn btn-primary px-5 fw-bold shadow" onclick="saveDocument()">حفظ البيانات</button>
+                        <img id="imgPre" class="mt-3 d-block mx-auto rounded border shadow-sm" style="max-height:80px; display:none;">
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 2. الأرشيف العام -->
+        <div class="tab-pane fade" id="archive">
+            <div class="main-card p-3 shadow-sm">
+                <div class="row g-3 mb-3 no-print align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small text-primary">بحث نصي (رقم، مستفيد، سند...)</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white border-end-0 border-primary"><i class="bi bi-search text-primary"></i></span>
+                            <input type="text" id="searchInput" class="form-control border-start-0 border-primary" placeholder="ابدأ الكتابة للبحث..." onkeyup="filterArchive()">
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small">من تاريخ</label>
+                        <input type="date" id="filterFrom" class="form-control border-primary" onchange="filterArchive()">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small">إلى تاريخ</label>
+                        <input type="date" id="filterTo" class="form-control border-primary" onchange="filterArchive()">
+                    </div>
+                    <div class="col-md-2 text-start">
+                        <button class="btn btn-outline-danger w-100 fw-bold" onclick="resetFilters()">إلغاء الفلتر</button>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table class="table table-hover table-bordered text-center align-middle">
+                        <thead>
+                            <tr>
+                                <th>الرقم المرجعي</th><th>التاريخ</th><th>الجهة</th><th>المستفيد</th><th>جهة الأمر</th><th>تاريخ الصرف</th><th>رقم السند</th><th>المستلم</th><th>الحالة والإجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. معرض الصور -->
+        <div class="tab-pane fade" id="galleryTab">
+            <div class="main-card p-4">
+                <div class="search-gallery-box mx-auto">
+                    <div class="input-group shadow-sm">
+                        <span class="input-group-text bg-primary text-white border-primary"><i class="bi bi-search"></i></span>
+                        <input type="text" id="gallerySearch" class="form-control form-control-lg border-primary" placeholder="ابحث برقم المذكرة أو رقم السند..." onkeyup="filterGallery()">
+                    </div>
+                </div>
+                <h5 class="section-title text-primary"><i class="bi bi-images"></i> صور المذكرات (A4)</h5>
+                <div class="row g-4 mb-5" id="memoGallery"></div>
+                <h5 class="section-title text-success border-success" style="border-right-color: var(--secondary-color);"><i class="bi bi-camera"></i> صور السندات (A5)</h5>
+                <div class="row g-4" id="receiptGallery"></div>
+            </div>
+        </div>
+
+        <!-- 4. الإدارة والإعدادات -->
+        <div class="tab-pane fade" id="adminTab">
+            <div class="main-card p-4">
+                
+                <!-- إدارة المستخدمين -->
+                <h5 class="fw-bold text-primary mb-3"><i class="bi bi-people-fill"></i> إدارة المستخدمين</h5>
+                <div class="bg-light p-3 rounded-4 border mb-4">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-5">
+                            <input type="text" id="newUsername" class="form-control border-primary" placeholder="اسم المستخدم الجديد">
+                        </div>
+                        <div class="col-md-5">
+                            <input type="password" id="newPassword" class="form-control border-primary" placeholder="كلمة المرور">
+                        </div>
+                        <div class="col-md-2">
+                            <button class="btn btn-primary w-100 fw-bold" onclick="addUser()"><i class="bi bi-person-plus-fill"></i> إضافة</button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered text-center align-middle bg-white">
+                            <thead class="table-light"><tr><th>اسم المستخدم</th><th>إجراء</th></tr></thead>
+                            <tbody id="usersTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <hr class="text-muted my-4">
+
+                <!-- إعدادات النظام -->
+                <h5 class="fw-bold text-primary mb-3"><i class="bi bi-palette-fill"></i> إعدادات مظهر النظام والترويسة</h5>
+                <div class="row g-4 bg-light p-3 rounded-4 border mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">اللون الأساسي للنظام</label>
+                        <input type="color" id="sysPrimaryColor" class="form-control form-control-color w-100" value="#4f46e5" onchange="updateSystemSettings()">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">اللون الثانوي (لون النجاح والسندات)</label>
+                        <input type="color" id="sysSecondaryColor" class="form-control form-control-color w-100" value="#10b981" onchange="updateSystemSettings()">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">اسم الشركة / عنوان الترويسة</label>
+                        <input type="text" id="sysCompanyName" class="form-control border-primary" placeholder="أدخل اسم الشركة..." value="نظام الأرشفة الذكي" onkeyup="updateSystemSettings()">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">شعار الشركة (يظهر في الطباعة)</label>
+                        <input type="file" id="sysCompanyLogo" class="form-control border-primary" accept="image/*" onchange="loadSystemLogo(event)">
+                        <img id="logoPreview" src="" class="mt-2 rounded shadow-sm" style="max-height: 50px; display: none;">
+                    </div>
+                </div>
+
+                <hr class="text-muted">
+
+                <!-- النسخ الاحتياطي -->
+                <h5 class="fw-bold text-primary mb-3 mt-4"><i class="bi bi-database-fill-gear"></i> إدارة قاعدة البيانات</h5>
+                <div class="text-center bg-light p-4 rounded-4 border">
+                    <button class="btn btn-primary btn-lg px-5 m-2 shadow-sm" onclick="exportBackup()"><i class="bi bi-cloud-download"></i> تصدير ونسخ احتياطي</button>
+                    <input type="file" id="importInp" hidden onchange="importBackup(event)">
+                    <button class="btn btn-success btn-lg px-5 m-2 shadow-sm" onclick="document.getElementById('importInp').click()"><i class="bi bi-cloud-upload"></i> استيراد واستعادة</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- مودال تحديث الحالة -->
+<div class="modal fade" id="updateStatusModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-success text-white"><h5 class="modal-title">تسجيل بيانات الصرف</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body p-4">
+                <input type="hidden" id="editDocSn">
+                <div class="row g-3">
+                    <div class="col-12"><label class="form-label fw-bold small">جهة الأمر</label><input type="text" id="modalOrderSource" class="form-control"></div>
+                    <div class="col-md-6"><label class="form-label fw-bold small">تاريخ الصرف</label><input type="date" id="modalPayDate" class="form-control"></div>
+                    <div class="col-md-6"><label class="form-label fw-bold small">رقم السند</label><input type="text" id="modalReceipt" class="form-control"></div>
+                    <div class="col-12"><label class="form-label fw-bold small">اسم المستلم</label><input type="text" id="modalReceiver" class="form-control"></div>
+                    <div class="col-12"><label class="form-label fw-bold small">صورة السند</label><input type="file" id="modalReceiptImg" class="form-control" accept="image/*"></div>
+                </div>
+            </div>
+            <div class="modal-footer border-0"><button type="button" class="btn btn-success w-100 fw-bold" onclick="saveStatusUpdate()">حفظ وتحويل الحالة</button></div>
+        </div>
+    </div>
+</div>
+
+<!-- مودال المعاينة -->
+<div class="modal fade" id="previewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content text-center p-3 shadow-lg border-primary" style="border: 2px solid;">
+            <h5 id="previewTitle" class="fw-bold mb-3 text-primary"></h5>
+            <img id="previewImg" src="" style="max-width:100%; border-radius:12px;">
+            <div id="printButtonsArea" class="mt-4 no-print"></div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // بيانات النظام والمستخدمين
+    let archive = [];
+    let tempMainImg = "";
+    
+    // المستخدم الافتراضي
+    let sysUsers = [{ username: 'admin', password: 'admin' }];
+    let currentUser = null;
+
+    let sysSettings = {
+        primaryColor: "#4f46e5",
+        secondaryColor: "#10b981",
+        companyName: "نظام الأرشفة الذكي",
+        logoBase64: ""
+    };
+
+    // --- نظام الدخول والمستخدمين ---
+    function login() {
+        const u = document.getElementById('loginUsername').value;
+        const p = document.getElementById('loginPassword').value;
+        
+        const validUser = sysUsers.find(user => user.username === u && user.password === p);
+        if(validUser) {
+            currentUser = validUser.username;
+            document.getElementById('loginContainer').style.display = 'none';
+            document.getElementById('mainApp').style.display = 'block';
+            document.getElementById('currentLoggedUser').innerText = currentUser;
+            document.getElementById('loginUsername').value = '';
+            document.getElementById('loginPassword').value = '';
+            renderUsersTable();
+        } else {
+            alert('اسم المستخدم أو كلمة المرور غير صحيحة!');
+        }
+    }
+
+    function logout() {
+        if(confirm('هل تريد تسجيل الخروج؟')) {
+            currentUser = null;
+            document.getElementById('mainApp').style.display = 'none';
+            document.getElementById('loginContainer').style.display = 'flex';
+            // إعادة التبويب للرئيسية لمنع بقائه في الإدارة
+            document.querySelector('[data-bs-target="#entry"]').click();
+        }
+    }
+
+    function renderUsersTable() {
+        const tbody = document.getElementById('usersTableBody');
+        tbody.innerHTML = '';
+        sysUsers.forEach((u, index) => {
+            // لا يمكن حذف المستخدم الحالي أو المستخدم الرئيسي admin
+            let canDelete = (u.username !== currentUser && u.username !== 'admin');
+            let btn = canDelete 
+                ? `<button class="btn btn-outline-danger btn-sm px-3" onclick="deleteUser(${index})"><i class="bi bi-trash"></i> حذف</button>`
+                : `<span class="badge bg-secondary">أساسي / نشط</span>`;
+                
+            tbody.innerHTML += `
+                <tr>
+                    <td class="fw-bold text-primary">${u.username}</td>
+                    <td>${btn}</td>
+                </tr>
+            `;
+        });
+    }
+
+    function addUser() {
+        const un = document.getElementById('newUsername').value.trim();
+        const pw = document.getElementById('newPassword').value.trim();
+        if(!un || !pw) { alert('الرجاء إدخال اسم مستخدم وكلمة مرور'); return; }
+        if(sysUsers.find(u => u.username === un)) { alert('اسم المستخدم موجود بالفعل!'); return; }
+        
+        sysUsers.push({ username: un, password: pw });
+        renderUsersTable();
+        document.getElementById('newUsername').value = '';
+        document.getElementById('newPassword').value = '';
+        alert('تمت إضافة المستخدم بنجاح');
+    }
+
+    function deleteUser(index) {
+        if(confirm(`هل أنت متأكد من حذف المستخدم: ${sysUsers[index].username}؟`)) {
+            sysUsers.splice(index, 1);
+            renderUsersTable();
+        }
+    }
+
+
+    // --- وظائف إعدادات النظام والترويسة ---
+    function updateSystemSettings() {
+        sysSettings.primaryColor = document.getElementById('sysPrimaryColor').value;
+        sysSettings.secondaryColor = document.getElementById('sysSecondaryColor').value;
+        sysSettings.companyName = document.getElementById('sysCompanyName').value || "نظام الأرشفة الذكي";
+        
+        document.documentElement.style.setProperty('--primary-color', sysSettings.primaryColor);
+        document.documentElement.style.setProperty('--secondary-color', sysSettings.secondaryColor);
+        document.getElementById('sysMainTitle').innerHTML = `<i class="bi bi-shield-lock-fill"></i> ${sysSettings.companyName}`;
+        
+        let printHeaderHtml = '';
+        if(sysSettings.logoBase64) printHeaderHtml += `<img src="${sysSettings.logoBase64}" class="print-logo">`;
+        printHeaderHtml += `<h1 class="print-title" style="color: ${sysSettings.primaryColor};">${sysSettings.companyName}</h1>`;
+        document.getElementById('sysPrintHeader').innerHTML = printHeaderHtml;
+    }
+
+    async function loadSystemLogo(e) {
+        const file = e.target.files[0];
+        if(file) {
+            sysSettings.logoBase64 = await getBase64(file);
+            document.getElementById('logoPreview').src = sysSettings.logoBase64;
+            document.getElementById('logoPreview').style.display = 'inline-block';
+            updateSystemSettings();
+        }
+    }
+
+    function applyLoadedSettings() {
+        document.getElementById('sysPrimaryColor').value = sysSettings.primaryColor;
+        document.getElementById('sysSecondaryColor').value = sysSettings.secondaryColor;
+        document.getElementById('sysCompanyName').value = sysSettings.companyName;
+        if(sysSettings.logoBase64) {
+            document.getElementById('logoPreview').src = sysSettings.logoBase64;
+            document.getElementById('logoPreview').style.display = 'inline-block';
+        }
+        updateSystemSettings();
+    }
+
+    // --- وظائف الأرشفة ---
+    function togglePayFields() {
+        document.getElementById('payFields').style.display = (document.getElementById('status').value === 'تم الصرف') ? 'flex' : 'none';
+    }
+
+    function previewFile(e) {
+        const reader = new FileReader();
+        reader.onload = (f) => { tempMainImg = f.target.result; document.getElementById('imgPre').src = tempMainImg; document.getElementById('imgPre').style.display = "block"; document.getElementById('saveBtn').disabled = false; };
+        reader.readAsDataURL(e.target.files[0]);
+    }
+
+    async function getBase64(file) {
+        if (!file) return "";
+        return new Promise((r) => { const rd = new FileReader(); rd.onload = (e) => r(e.target.result); rd.readAsDataURL(file); });
+    }
+
+    async function saveDocument() {
+        const rImg = await getBase64(document.getElementById('pReceiptImg').files[0]);
+        const isPaid = document.getElementById('status').value === 'تم الصرف';
+        const doc = {
+            sn: document.getElementById('sn').value,
+            date: document.getElementById('docDate').value,
+            type: document.getElementById('type').value,
+            status: document.getElementById('status').value,
+            entity: document.getElementById('entity').value,
+            beneficiary: document.getElementById('beneficiary').value,
+            orderText: document.getElementById('orderText').value,
+            pOrderSource: isPaid ? document.getElementById('pOrderSource').value : "",
+            pPayDate: isPaid ? document.getElementById('pPayDate').value : "",
+            pReceipt: isPaid ? document.getElementById('pReceipt').value : "",
+            pReceiver: isPaid ? document.getElementById('pReceiver').value : "",
+            mainImg: tempMainImg,
+            receiptImg: isPaid ? rImg : ""
+        };
+        archive.unshift(doc);
+        renderUI();
+        resetForm();
+    }
+
+    function openStatusModal(sn) {
+        document.getElementById('editDocSn').value = sn;
+        new bootstrap.Modal(document.getElementById('updateStatusModal')).show();
+    }
+
+    async function saveStatusUpdate() {
+        const sn = document.getElementById('editDocSn').value;
+        const rImg = await getBase64(document.getElementById('modalReceiptImg').files[0]);
+        const idx = archive.findIndex(i => i.sn === sn);
+        if (idx !== -1) {
+            archive[idx].status = "تم الصرف";
+            archive[idx].pOrderSource = document.getElementById('modalOrderSource').value;
+            archive[idx].pPayDate = document.getElementById('modalPayDate').value;
+            archive[idx].pReceipt = document.getElementById('modalReceipt').value;
+            archive[idx].pReceiver = document.getElementById('modalReceiver').value;
+            archive[idx].receiptImg = rImg;
+            renderUI();
+            bootstrap.Modal.getInstance(document.getElementById('updateStatusModal')).hide();
+        }
+    }
+
+    function deleteRecord(sn) {
+        if(confirm('⚠️ تحذير: هل أنت متأكد من حذف هذا السجل؟\nسيتم حذف جميع البيانات وملفات الصور (المذكرة والسند) المرتبطة به نهائياً.')) {
+            archive = archive.filter(item => item.sn !== sn);
+            renderUI();
+        }
+    }
+
+    function filterArchive() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        const fromDate = document.getElementById('filterFrom').value;
+        const toDate = document.getElementById('filterTo').value;
+
+        const filtered = archive.filter(item => {
+            const matchesQuery = item.sn.toLowerCase().includes(query) || 
+                               item.beneficiary.toLowerCase().includes(query) || 
+                               item.pReceipt.toLowerCase().includes(query) ||
+                               item.pReceiver.toLowerCase().includes(query) ||
+                               item.entity.toLowerCase().includes(query);
+            const itemDate = item.date;
+            const matchesFrom = fromDate ? (itemDate >= fromDate) : true;
+            const matchesTo = toDate ? (itemDate <= toDate) : true;
+            return matchesQuery && matchesFrom && matchesTo;
+        });
+        renderUI(filtered, "tableOnly");
+    }
+
+    function resetFilters() {
+        document.getElementById('searchInput').value = "";
+        document.getElementById('filterFrom').value = "";
+        document.getElementById('filterTo').value = "";
+        renderUI(null, "tableOnly");
+    }
+
+    function filterGallery() {
+        const query = document.getElementById('gallerySearch').value.toLowerCase();
+        const filtered = archive.filter(i => i.sn.toLowerCase().includes(query) || i.pReceipt.toLowerCase().includes(query));
+        renderUI(filtered, "galleryOnly");
+    }
+
+    function renderUI(dataToRender = null, target = "both") {
+        const data = dataToRender || archive;
+        const tbody = document.getElementById('tbody');
+        const memoGal = document.getElementById('memoGallery');
+        const receiptGal = document.getElementById('receiptGallery');
+        
+        if (target === "both" || target === "tableOnly") {
+            tbody.innerHTML = "";
+            data.forEach(item => {
+                let actionHtml = '';
+                if(item.status === 'تم الصرف') {
+                    actionHtml = `<div class="d-flex flex-column gap-1 align-items-center">
+                                    <span class="badge bg-success w-100">تم الصرف</span>
+                                    <button class="btn btn-outline-danger btn-action-small no-print w-100" onclick="deleteRecord('${item.sn}')" title="حذف السجل نهائياً"><i class="bi bi-trash"></i> حذف</button>
+                                  </div>`;
+                } else {
+                    actionHtml = `<div class="d-flex flex-column gap-1 align-items-center">
+                                    <span class="badge bg-warning text-dark w-100">تحت الانتظار</span>
+                                    <div class="d-flex gap-1 w-100">
+                                        <button class="btn btn-outline-primary btn-action-small no-print flex-fill" onclick="openStatusModal('${item.sn}')" title="تحويل لتم الصرف"><i class="bi bi-check2-circle"></i></button>
+                                        <button class="btn btn-outline-danger btn-action-small no-print flex-fill" onclick="deleteRecord('${item.sn}')" title="حذف السجل نهائياً"><i class="bi bi-trash"></i></button>
+                                    </div>
+                                  </div>`;
+                }
+
+                tbody.innerHTML += `<tr>
+                    <td><span class="badge bg-primary fs-6">${item.sn}</span></td>
+                    <td>${item.date}</td>
+                    <td>${item.entity}</td>
+                    <td>${item.beneficiary}</td>
+                    <td>${item.pOrderSource || '-'}</td>
+                    <td>${item.pPayDate || '-'}</td>
+                    <td class="fw-bold text-success">${item.pReceipt || '-'}</td>
+                    <td>${item.pReceiver || '-'}</td>
+                    <td style="min-width: 120px;">${actionHtml}</td>
+                </tr>`;
+            });
+        }
+        if (target === "both" || target === "galleryOnly") {
+            memoGal.innerHTML = ""; receiptGal.innerHTML = "";
+            data.forEach(item => {
+                memoGal.innerHTML += `<div class="col-md-2 col-6"><div class="gallery-card"><img src="${item.mainImg}" class="gallery-img" onclick="openPreview('${item.mainImg}', 'مذكرة رقم: ${item.sn}', 'A4')"><div class="p-2 text-center bg-light fw-bold small border-top text-primary">${item.sn}</div></div></div>`;
+                if(item.receiptImg) {
+                    receiptGal.innerHTML += `<div class="col-md-2 col-6"><div class="gallery-card border-success"><img src="${item.receiptImg}" class="gallery-img" onclick="openPreview('${item.receiptImg}', 'سند رقم: ${item.pReceipt}', 'A5')"><div class="p-2 text-center bg-light fw-bold small border-top text-success">سند: ${item.pReceipt}</div></div></div>`;
+                }
+            });
+        }
+    }
+
+    function openPreview(img, title, size) {
+        document.getElementById('previewImg').src = img;
+        document.getElementById('previewTitle').innerText = title;
+        document.getElementById('printButtonsArea').innerHTML = `<button class="btn btn-primary px-5 rounded-pill shadow" onclick="printDoc('${img}', '${size}')"><i class="bi bi-printer"></i> طباعة بحجم ${size}</button>`;
+        new bootstrap.Modal(document.getElementById('previewModal')).show();
+    }
+
+    function printDoc(src, size) {
+        const w = window.open("", "_blank");
+        const logoHtml = sysSettings.logoBase64 ? `<img src="${sysSettings.logoBase64}" style="max-height: 80px; margin-left: 20px;">` : '';
+        const headerHtml = `
+            <div style="display: flex; align-items: center; justify-content: center; border-bottom: 3px solid ${sysSettings.primaryColor}; padding-bottom: 15px; margin-bottom: 25px;">
+                ${logoHtml}
+                <h1 style="color: ${sysSettings.primaryColor}; margin: 0; font-size: 24pt;">${sysSettings.companyName}</h1>
+            </div>
+        `;
+        w.document.write(`
+        <html dir="rtl">
+        <head><title>طباعة المرفق</title>
+        <style>@page { size: ${size} portrait; margin: 15mm; } body { margin: 0; font-family: 'Segoe UI', sans-serif; text-align: center; } .img-box { margin-top: 10px; } .img-box img { max-width: 100%; max-height: 80vh; object-fit: contain; border: 1px solid #ccc; padding: 5px; }</style>
+        </head><body onload="setTimeout(function(){ window.print(); window.close(); }, 500);">${headerHtml}<div class="img-box"><img src="${src}"></div></body></html>`);
+        w.document.close();
+    }
+
+    function exportBackup() {
+        const backupData = { archive: archive, settings: sysSettings, users: sysUsers };
+        const blob = new Blob([JSON.stringify(backupData)], { type: "application/json" });
+        const a = document.createElement('a'); 
+        a.href = URL.createObjectURL(blob); 
+        a.download = `SmartArchive_Backup_${new Date().toISOString().slice(0,10)}.json`; 
+        a.click();
+    }
+
+    function importBackup(e) {
+        const reader = new FileReader();
+        reader.onload = (ev) => { 
+            try { 
+                const d = JSON.parse(ev.target.result); 
+                if(d.archive) archive = d.archive;
+                if(d.settings) { sysSettings = d.settings; applyLoadedSettings(); }
+                if(d.users) { sysUsers = d.users; renderUsersTable(); }
+                renderUI(); 
+                alert('تم استيراد البيانات والإعدادات بنجاح!');
+            } catch(e) { alert("ملف الاستيراد غير صالح أو معطوب!"); } 
+        };
+        reader.readAsText(e.target.files[0]);
+    }
+
+    function resetForm() {
+        document.getElementById('docForm').reset();
+        document.getElementById('imgPre').style.display = "none";
+        document.getElementById('saveBtn').disabled = true;
+        tempMainImg = "";
+        togglePayFields();
+    }
+
+    updateSystemSettings();
+</script>
+</body>
+</html>
